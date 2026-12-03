@@ -1,0 +1,72 @@
+import { useEffect, useRef } from 'react'
+import { beep, useNow } from '../hooks'
+import { formatMs, msToNextBreak, snapshot } from '../lib/clock'
+import { activeEntries, prizePool, standings, totalChips } from '../lib/tournament'
+import type { Level, Tournament } from '../types'
+
+const fmt = (n: number) => n.toLocaleString('it-IT')
+
+function blindsLabel(l: Level | undefined) {
+  if (!l) return '—'
+  if (l.isBreak) return 'Pausa'
+  return `${fmt(l.smallBlind)} / ${fmt(l.bigBlind)}`
+}
+
+export function ClockView({ t, big = false, sound = false }: { t: Tournament; big?: boolean; sound?: boolean }) {
+  const now = useNow()
+  const s = snapshot(t.levels, t.clock, now)
+  const level = t.levels[s.levelIndex]
+  const next = t.levels[s.levelIndex + 1]
+  const toBreak = msToNextBreak(t.levels, s)
+  const active = activeEntries(t).length
+  const avg = active ? Math.round(totalChips(t) / active) : 0
+  const playLevel = t.levels.slice(0, s.levelIndex + 1).filter((l) => !l.isBreak).length
+
+  // Suono al cambio di livello e nell'ultimo minuto
+  const prev = useRef({ idx: s.levelIndex, warned: false })
+  useEffect(() => {
+    if (!sound) return
+    if (prev.current.idx !== s.levelIndex) {
+      prev.current = { idx: s.levelIndex, warned: false }
+      if (t.clock.running) beep(3)
+    } else if (t.clock.running && !prev.current.warned && s.remainingMs <= 60_000 && s.remainingMs > 59_000) {
+      prev.current.warned = true
+      beep(1)
+    }
+  }, [s.levelIndex, s.remainingMs, sound, t.clock.running])
+
+  const urgent = t.clock.running && s.remainingMs <= 60_000
+
+  if (t.status === 'finished') {
+    const podium = standings(t).filter((r) => r.position != null && r.position <= 3).sort((a, b) => a.position! - b.position!)
+    return (
+      <div className={`clock ${big ? 'clock-big' : ''}`}>
+        <div className="clock-level">Torneo concluso</div>
+        <div className="clock-winner">🏆 {podium[0]?.entry.name}</div>
+        {podium.map((r) => (
+          <div key={r.entry.playerId} className="clock-next">{r.position}° {r.entry.name}{r.payout ? ` — € ${fmt(r.payout)}` : ''}</div>
+        ))}
+        <div className="clock-stats" style={{ gridTemplateColumns: "1fr 1fr" }}><div><span>Montepremi</span><b>€ {fmt(prizePool(t))}</b></div><div><span>Iscritti</span><b>{t.entries.length}</b></div></div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`clock ${big ? 'clock-big' : ''} ${level?.isBreak ? 'clock-break' : ''}`}>
+      <div className="clock-level">
+        {level?.isBreak ? 'PAUSA' : `Livello ${playLevel}`}
+        {!t.clock.running && <span className="tag">in pausa</span>}
+      </div>
+      <div className={`clock-time ${urgent ? 'urgent' : ''}`}>{formatMs(s.remainingMs)}</div>
+      <div className="clock-blinds">{blindsLabel(level)}</div>
+      {level && !level.isBreak && level.ante > 0 && <div className="clock-ante">Ante {fmt(level.ante)}</div>}
+      <div className="clock-next">Prossimo: {next ? blindsLabel(next) + (next.ante ? ` (ante ${fmt(next.ante)})` : '') : 'fine struttura'}</div>
+      <div className="clock-stats">
+        <div><span>Giocatori</span><b>{active} / {t.entries.length}</b></div>
+        <div><span>Stack medio</span><b>{fmt(avg)}</b></div>
+        <div><span>Montepremi</span><b>€ {fmt(prizePool(t))}</b></div>
+        <div><span>Prossima pausa</span><b>{toBreak == null ? '—' : formatMs(toBreak)}</b></div>
+      </div>
+    </div>
+  )
+}
