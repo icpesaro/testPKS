@@ -40,6 +40,24 @@ export const localStore: Store = {
   async savePlayer(p) {
     write(P_KEY, [...read<Player>(P_KEY).filter((x) => x.id !== p.id), p])
   },
+  async uploadPhoto(_playerId, image) {
+    // In modalità locale la foto resta incorporata nel giocatore
+    return await new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(image)
+    })
+  },
+  async uploadSound(file) {
+    if (file.size > 3_000_000) throw new Error('in modalità locale il file deve essere sotto i 3 MB')
+    return await new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(file)
+    })
+  },
   async getSettings() {
     try {
       return JSON.parse(localStorage.getItem(S_KEY) ?? 'null') as Partial<Settings> | null
@@ -50,6 +68,13 @@ export const localStore: Store = {
   async saveSettings(settings) {
     localStorage.setItem(S_KEY, JSON.stringify(settings))
     window.dispatchEvent(new Event(EVENT))
+  },
+  auth: {
+    required: false,
+    getUser: async () => null,
+    signIn: async () => {},
+    signOut: async () => {},
+    onChange: () => () => {},
   },
   subscribe(onChange) {
     const onStorage = (e: StorageEvent) => {

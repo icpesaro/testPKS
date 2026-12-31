@@ -26,12 +26,14 @@ export function StructureSection({
   base,
   onChange,
   currentIndex,
+  readOnly = false,
 }: {
   levels: Level[]
   /** Struttura generica della configurazione generale. */
   base: Level[]
   onChange: (levels: Level[]) => void
   currentIndex?: number
+  readOnly?: boolean
 }) {
   const custom = !sameLevels(levels, base)
   const [editing, setEditing] = useState(custom)
@@ -43,16 +45,16 @@ export function StructureSection({
           <b>{custom ? '✏️ Personalizzata per questo torneo' : '📋 Copiata dalla configurazione generale'}</b>
           <div className="muted small">{summary(levels)}</div>
         </div>
-        <div className="row wrap">
+        {!readOnly && <div className="row wrap">
           {!editing && <button type="button" onClick={() => setEditing(true)}>Personalizza</button>}
           {custom && (
             <button type="button" onClick={() => { onChange(structuredClone(base)); setEditing(false) }}>
               Ripristina quella generale
             </button>
           )}
-        </div>
+        </div>}
       </div>
-      {editing ? (
+      {editing && !readOnly ? (
         <>
           <p className="muted small">Le modifiche valgono solo per questo torneo: la struttura generica non cambia.</p>
           <LevelsEditor levels={levels} onChange={onChange} currentIndex={currentIndex} />

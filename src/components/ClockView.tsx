@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
-import { beep, useNow } from '../hooks'
+import { useEffect, useRef, useState } from 'react'
+import { beep, useNow, useSettings } from '../hooks'
+import { onSoundChange, playSound, preloadSound, stopSound } from '../lib/sound'
 import { formatMs, msToNextBreak, snapshot } from '../lib/clock'
 import { moveLabel } from '../lib/tables'
 import { ChipLegend } from './ChipLegend'
@@ -24,18 +25,37 @@ export function ClockView({ t, big = false, sound = false }: { t: Tournament; bi
   const avg = active ? Math.round(totalChips(t) / active) : 0
   const playLevel = t.levels.slice(0, s.levelIndex + 1).filter((l) => !l.isBreak).length
 
-  // Suono al cambio di livello e nell'ultimo minuto
-  const prev = useRef({ idx: s.levelIndex, warned: false })
+  const { data: settings } = useSettings()
+  const song = settings.levelSound
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => onSoundChange(setPlaying), [])
   useEffect(() => {
-    if (!sound) return
-    if (prev.current.idx !== s.levelIndex) {
-      prev.current = { idx: s.levelIndex, warned: false }
-      if (t.clock.running) beep(3)
-    } else if (t.clock.running && !prev.current.warned && s.remainingMs <= 60_000 && s.remainingMs > 59_000) {
-      prev.current.warned = true
-      beep(1)
+    if (sound) preloadSound(song?.url)
+  }, [sound, song?.url])
+
+  // Suono a fine livello (canzone o bip) e bip nell'ultimo minuto
+  const prev = useRef({ idx: s.levelIndex, warned: false, remaining: s.remainingMs })
+  useEffect(() => {
+    if (!sound) {
+      prev.current = { idx: s.levelIndex, warned: false, remaining: s.remainingMs }
+      return
     }
-  }, [s.levelIndex, s.remainingMs, sound, t.clock.running])
+    if (prev.current.idx !== s.levelIndex) {
+      // Solo quando il livello finisce da solo, non quando si cambia livello a mano
+      const naturalEnd = prev.current.remaining <= 2000
+      prev.current = { idx: s.levelIndex, warned: false, remaining: s.remainingMs }
+      if (t.clock.running && naturalEnd) {
+        if (song) void playSound(song.url, settings.levelSoundSeconds).catch(() => beep(3))
+        else beep(3)
+      }
+    } else {
+      prev.current.remaining = s.remainingMs
+      if (t.clock.running && !prev.current.warned && s.remainingMs <= 60_000 && s.remainingMs > 59_000) {
+        prev.current.warned = true
+        beep(1)
+      }
+    }
+  }, [s.levelIndex, s.remainingMs, sound, t.clock.running, song, settings.levelSoundSeconds])
 
   const urgent = t.clock.running && s.remainingMs <= 60_000
 
@@ -70,6 +90,9 @@ export function ClockView({ t, big = false, sound = false }: { t: Tournament; bi
         <div><span>Prossima pausa</span><b>{toBreak == null ? '—' : formatMs(toBreak)}</b></div>
       </div>
       <ChipLegend chips={t.chips ?? []} />
+      {playing && (
+        <button className="stop-music" onClick={(e) => { e.stopPropagation(); stopSound() }}>⏹ Ferma la musica</button>
+      )}
       {(t.moves?.length ?? 0) > 0 && (
         <div className="clock-moves">
           <b>Spostamenti:</b>

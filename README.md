@@ -17,6 +17,13 @@ di PC, telefono e TV, senza installare nulla.
   casuale; bilanciamento automatico con il minor numero di spostamenti e lista degli
   spostamenti da comunicare
 
+- **Accesso organizzatori**: tutti vedono timer, tavoli e classifiche; solo chi fa il
+  login (🔒 Accedi) può modificare. Il blocco è applicato dal database.
+- **Anagrafica giocatori** con foto: l'elenco generale del gruppo, da cui si iscrivono
+  i presenti a ogni giornata; si può aggiungere, rinominare, cambiare foto e
+  disattivare chi non partecipa più
+- **Canzone di fine livello**: un MP3 caricato dalla configurazione, suonato a volume
+  massimo quando il livello finisce da solo (con pulsante per fermarlo)
 - **Timer dei blind** con avanzamento automatico, pausa e ripresa, ±1 minuto, avviso
   sonoro e schermata a tutto schermo per la TV, con lo schermo che non si spegne
 - **Strutture già pronte** (turbo, standard, lenta), modificabili livello per livello,
@@ -45,12 +52,17 @@ Senza configurazione l'app salva i dati **solo sul dispositivo** (badge "locale"
 2. Apri **SQL Editor**, incolla il contenuto di [`supabase/schema.sql`](supabase/schema.sql) ed eseguilo.
    (Se l'avevi già eseguito con una versione precedente, esegui solo le righe che
    riguardano la tabella `settings`.)
-3. In **Project Settings → API** copia *Project URL* e *anon public key*.
-4. Copia `.env.example` in `.env` e inserisci i due valori.
-5. Riavvia `npm run dev`: in alto comparirà il badge "online".
+   Poi esegui allo stesso modo [`supabase/import-giocatori.sql`](supabase/import-giocatori.sql)
+   per importare l'anagrafica dei giocatori.
+3. **Organizzatori**: in *Authentication → Sign In / Providers* disattiva *Allow new users
+   to sign up*; poi in *Authentication → Users → Add user → Create new user* crea un
+   utente (email e password, con *Auto Confirm User*) per ogni organizzatore.
+4. In **Project Settings → API** copia *Project URL* e *anon public key*.
+5. Copia `.env.example` in `.env` e inserisci i due valori.
+6. Riavvia `npm run dev`: in alto comparirà il badge "online".
 
-> La chiave "anon" è pubblica per natura: chiunque abbia il link dell'app può leggere e
-> modificare i tornei. Per un gruppo di amici va bene, ma non pubblicare il link.
+> La chiave "anon"/"publishable" è pubblica per natura: chiunque abbia il link può
+> **vedere** i tornei, ma solo gli organizzatori con login possono **modificarli**.
 
 ## Pubblicazione online
 

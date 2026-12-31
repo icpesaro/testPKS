@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useTournaments } from '../hooks'
+import { useAuth, useTournaments } from '../hooks'
 import { store } from '../store'
 import { activeEntries, prizePool, standings } from '../lib/tournament'
 import type { Tournament } from '../types'
@@ -31,13 +31,14 @@ function Card({ t }: { t: Tournament }) {
 
 export function Home() {
   const { data, loading, error } = useTournaments()
+  const { canEdit } = useAuth()
   const live = data.filter((t) => t.status !== 'finished')
   const past = data.filter((t) => t.status === 'finished')
   return (
     <div className="page">
       <div className="row between">
         <h1>Tornei</h1>
-        <Link to="/nuovo" className="button primary">+ Nuovo torneo</Link>
+        {canEdit && <Link to="/nuovo" className="button primary">+ Nuovo torneo</Link>}
       </div>
       {store.mode === 'local' && (
         <p className="notice">

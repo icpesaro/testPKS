@@ -20,3 +20,4 @@ export const store: Store = {
   },
 }
 export type { Store }
+export type { AuthUser } from './store'

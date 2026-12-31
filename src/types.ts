@@ -14,9 +14,14 @@ export interface Chip {
   value: number
 }
 
+/** Giocatore dell'anagrafica generale (non per forza presente a ogni giornata). */
 export interface Player {
   id: string
   name: string
+  /** Foto: percorso nell'app (es. players/luca.jpg), indirizzo web o immagine incorporata. */
+  photo?: string | null
+  /** false = non partecipa più: resta nello storico ma non viene proposto all'iscrizione. */
+  active?: boolean
 }
 
 export interface Entry {
@@ -100,6 +105,10 @@ export interface TournamentConfig {
 export interface Settings extends TournamentConfig {
   /** Stagione in corso, es. "2026/27". */
   season: string
+  /** Canzone suonata a fine livello al posto del bip (null = bip). */
+  levelSound: { url: string; name: string } | null
+  /** Quanti secondi di canzone suonare a fine livello. */
+  levelSoundSeconds: number
 }
 
 export interface Tournament extends TournamentConfig {

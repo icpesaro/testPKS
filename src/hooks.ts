@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { store } from './store'
+import { store, type AuthUser } from './store'
 import { normalizeSettings } from './lib/settings'
 import type { Player, Settings, Tournament } from './types'
 
@@ -118,3 +118,19 @@ export const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2) + Date.now().toString(36)
+
+/** Organizzatore collegato. `canEdit` è true se ha fatto il login (o se il login non serve). */
+export function useAuth() {
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(store.auth.required)
+  useEffect(() => {
+    let alive = true
+    void store.auth.getUser().then((u) => alive && (setUser(u), setLoading(false)))
+    const unsub = store.auth.onChange((u) => setUser(u))
+    return () => {
+      alive = false
+      unsub()
+    }
+  }, [])
+  return { user, loading, canEdit: !store.auth.required || user != null, required: store.auth.required }
+}

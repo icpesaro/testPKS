@@ -180,3 +180,26 @@ input[type='checkbox'] { width: 1.25em; height: 1.25em; padding: 0; flex: none; 
 .structure-status .row { margin: 0; }
 .levels-preview { list-style: none; padding: 0; margin: 0; columns: 2 16rem; column-gap: 1.5rem; }
 .levels-preview li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.4rem; padding: 0.3rem 0.2rem; border-bottom: 1px solid var(--line); break-inside: avoid; font-variant-numeric: tabular-nums; }
+
+.login-link { white-space: nowrap; color: var(--muted); }
+.page.narrow { max-width: 460px; }
+.form.single { grid-template-columns: 1fr; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--line); display: inline-block; vertical-align: middle; }
+.avatar-empty { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); }
+.with-avatar { display: flex; align-items: center; gap: 0.6rem; }
+.chip-player { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2em 0.8em 0.2em 0.2em; }
+.player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.7rem; margin-top: 1rem; }
+.player-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.8rem 0.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; text-align: center; }
+.player-card.inactive { opacity: 0.5; }
+.photo-btn { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; }
+.photo-btn:disabled { opacity: 1; cursor: default; }
+.photo-edit { position: absolute; right: -4px; bottom: -4px; background: var(--felt); border: 1px solid var(--line); border-radius: 50%; width: 1.7em; height: 1.7em; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+.card-actions { display: flex; gap: 0.2rem; }
+.rename input { text-align: center; padding: 0.3em; }
+
+.sound-box { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.sound-box .row { margin: 0; }
+.stop-music { margin: 0.8rem auto 0; display: block; background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.clock-big .stop-music { font-size: clamp(1rem, 2vw, 1.6rem); }

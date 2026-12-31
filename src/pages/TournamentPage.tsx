@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ClockView } from '../components/ClockView'
 import { StructureSection } from '../components/StructureSection'
-import { newId, useNow, usePlayers, useSettings, useTournament } from '../hooks'
+import { newId, useAuth, useNow, usePlayers, useSettings, useTournament } from '../hooks'
 import { addTime, goToLevel, pauseClock, snapshot, startClock } from '../lib/clock'
 import {
   activeEntries, civettaFeeFor, civettaPot, defaultPayouts, grossPool, gufoFeeFor, gufoPot, payoutAmounts,
@@ -12,6 +12,8 @@ import {
   balanceTables, drawSeats, freeSeats, movePlayer, moveLabel, seatPlayer, tableNumbers, tablesNeeded, tablesOf,
 } from '../lib/tables'
 import { ConfigForm } from '../components/ConfigForm'
+import { Avatar } from '../components/Avatar'
+import type { Player } from '../types'
 import { store } from '../store'
 import type { Entry, Tournament } from '../types'
 
@@ -23,6 +25,7 @@ export function TournamentPage() {
   const [tab, setTab] = useState<Tab>('timer')
   const now = useNow(1000)
   const settings = useSettings()
+  const { canEdit } = useAuth()
 
   if (loading && !t) return <div className="page muted">Caricamento…</div>
   if (!t) return <div className="page"><p className="error">{error ?? 'Torneo non trovato.'}</p><Link to="/">← Tornei</Link></div>
@@ -40,24 +43,26 @@ export function TournamentPage() {
       </div>
       {error && <p className="error">Problema di connessione: {error}</p>}
       <div className="tabs">
-        {(['timer', 'giocatori', 'premi', 'struttura', 'configurazione'] as Tab[]).map((x) => (
+        {(['timer', 'giocatori', 'premi', 'struttura', ...(canEdit ? ['configurazione'] : [])] as Tab[]).map((x) => (
           <button key={x} className={tab === x ? 'active' : ''} onClick={() => setTab(x)}>
             {x === 'configurazione' ? '⚙️' : x[0].toUpperCase() + x.slice(1)}
           </button>
         ))}
       </div>
-      {tab === 'timer' && <TimerTab t={t} run={run} now={now} />}
-      {tab === 'giocatori' && <PlayersTab t={t} run={run} />}
-      {tab === 'premi' && <PrizesTab t={t} run={run} />}
+      {!canEdit && <p className="notice small">Sola lettura. Per modificare <Link to="/login">accedi come organizzatore</Link>.</p>}
+      {tab === 'timer' && <TimerTab t={t} run={run} now={now} canEdit={canEdit} />}
+      {tab === 'giocatori' && <PlayersTab t={t} run={run} canEdit={canEdit} />}
+      {tab === 'premi' && <fieldset className="plain" disabled={!canEdit}><PrizesTab t={t} run={run} /></fieldset>}
       {tab === 'struttura' && (
         <StructureSection
+          readOnly={!canEdit}
           levels={t.levels}
           base={settings.data.levels}
           currentIndex={snapshot(t.levels, t.clock, now).levelIndex}
           onChange={(levels) => edit({ levels })}
         />
       )}
-      {tab === 'configurazione' && (
+      {tab === 'configurazione' && canEdit && (
         <>
           <h2>Torneo</h2>
           <section className="form grid3">
@@ -78,9 +83,9 @@ export function TournamentPage() {
 
 type Run = (fn: (t: Tournament) => Tournament) => Promise<void>
 
-function TimerTab({ t, run, now: renderNow }: { t: Tournament; run: Run; now: number }) {
+function TimerTab({ t, run, now: renderNow, canEdit }: { t: Tournament; run: Run; now: number; canEdit: boolean }) {
   const nav = useNavigate()
-  const finished = t.status === 'finished'
+  const finished = t.status === 'finished' || !canEdit
   const curIndex = snapshot(t.levels, t.clock, renderNow).levelIndex
 
   const toggle = () =>
@@ -118,21 +123,25 @@ function TimerTab({ t, run, now: renderNow }: { t: Tournament; run: Run; now: nu
         Il suono di fine livello si attiva dopo il primo tocco sullo schermo. Su altri dispositivi apri
         “Schermo intero” per vedere solo il timer.
       </p>
-      <div className="row"><button className="danger" onClick={remove}>Elimina torneo</button></div>
+      {canEdit && <div className="row"><button className="danger" onClick={remove}>Elimina torneo</button></div>}
     </>
   )
 }
 
-function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
+function PlayersTab({ t, run, canEdit }: { t: Tournament; run: Run; canEdit: boolean }) {
   const { data: players } = usePlayers()
   const [name, setName] = useState('')
   const [late, setLate] = useState<boolean | null>(null)
   const [newTable, setNewTable] = useState<string>('auto')
-  const finished = t.status === 'finished'
+  const done = t.status === 'finished'
+  /** Niente modifiche a torneo concluso o senza login. */
+  const finished = done || !canEdit
   const active = activeEntries(t)
   const rows = standings(t)
   const inTournament = new Set(t.entries.map((e) => e.playerId))
-  const suggestions = players.filter((p) => !inTournament.has(p.id))
+  // Proposti all'iscrizione: i giocatori attivi dell'anagrafica non ancora iscritti
+  const suggestions = players.filter((p) => !inTournament.has(p.id) && p.active !== false)
+  const byId = new Map(players.map((p) => [p.id, p]))
   const tables = tablesOf(t)
   const used = tableNumbers(t)
   const hasSeats = used.length > 0
@@ -155,7 +164,7 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
     let p = players.find((x) => x.name.toLowerCase() === n.toLowerCase())
     if (p && inTournament.has(p.id)) return alert(`${p.name} è già iscritto.`)
     if (!p) {
-      p = { id: newId(), name: n }
+      p = { id: newId(), name: n, photo: null, active: true }
       await store.savePlayer(p)
     }
     const player = p
@@ -185,7 +194,7 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
     void run((x) => ({ ...x, status: 'finished', finishedAt: Date.now(), clock: pauseClock(x.levels, x.clock, Date.now()) }))
   }
 
-  const rowProps = { t, finished, tableChoices, nextTable, run, patch, eliminate }
+  const rowProps = { t, finished, tableChoices, nextTable, run, patch, eliminate, byId }
 
   return (
     <>
@@ -214,8 +223,10 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
       )}
       {!finished && suggestions.length > 0 && (
         <div className="chips">
-          {suggestions.slice(0, 30).map((p) => (
-            <button key={p.id} className="chip" onClick={() => void register(p.name)}>+ {p.name}</button>
+          {suggestions.map((p) => (
+            <button key={p.id} className="chip chip-player" onClick={() => void register(p.name)}>
+              <Avatar player={p} name={p.name} size={26} /> {p.name}
+            </button>
           ))}
         </div>
       )}
@@ -250,11 +261,12 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
 
       {rows.some((r) => r.position != null) && (
         <>
-          <h2>{finished ? 'Classifica finale' : 'Eliminati'}</h2>
+          <h2>{done ? 'Classifica finale' : 'Eliminati'}</h2>
           <ul className="list">
             {rows.filter((r) => r.position != null).map((r) => (
               <li key={r.entry.playerId}>
-                <div>
+                <div className="with-avatar">
+                  <Avatar player={byId.get(r.entry.playerId)} name={r.entry.name} size={32} />
                   <b>{r.position}° {r.entry.name}</b>
                   {r.payout > 0 && <span className="prize"> € {r.payout}</span>}
                 </div>
@@ -271,7 +283,7 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
           </ul>
         </>
       )}
-      {finished && (
+      {done && canEdit && (
         <button onClick={() => void run((x) => ({ ...x, status: 'running', finishedAt: undefined }))}>Riapri torneo</button>
       )}
 
@@ -279,7 +291,7 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
         <section className="moves">
           <div className="row between">
             <h2>⚠️ Spostamenti</h2>
-            <button onClick={() => void run((x) => ({ ...x, moves: [] }))}>✓ Fatto</button>
+            {canEdit && <button onClick={() => void run((x) => ({ ...x, moves: [] }))}>✓ Fatto</button>}
           </div>
           <ul>
             {moves.map((m, i) => <li key={`${m.playerId}-${m.at}-${i}`}>{moveLabel(m)}</li>)}
@@ -290,8 +302,9 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
   )
 }
 
-function PlayerRow({ e, t, finished, tableChoices, nextTable, run, patch, eliminate }: {
+function PlayerRow({ e, t, finished, tableChoices, nextTable, run, patch, eliminate, byId }: {
   e: Entry
+  byId: Map<string, Player>
   t: Tournament
   finished: boolean
   tableChoices: number[]
@@ -313,11 +326,14 @@ function PlayerRow({ e, t, finished, tableChoices, nextTable, run, patch, elimin
 
   return (
     <li className={open ? 'open' : ''}>
-      <div>
+      <div className="with-avatar">
+        <Avatar player={byId.get(e.playerId)} name={e.name} size={40} />
+        <div>
         <b>{e.seat != null && <span className="seat">{e.seat}</span>}{e.name}</b>
         <div className="muted small">
           {e.late && <span className="tag late">ritardatario</span>}{' '}
           {e.rebuys > 0 && `rebuy ×${e.rebuys} `}{e.addons > 0 && `add-on ×${e.addons} `}€ {spentBy(t, e)}
+        </div>
         </div>
       </div>
       {!finished && (

@@ -19,6 +19,8 @@ export const DEFAULT_CHIPS: Chip[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   season: currentSeason(),
+  levelSound: null,
+  levelSoundSeconds: 30,
   buyIn: 20,
   gufoFee: 1,
   gufoMaxRound: 11,
@@ -39,7 +41,9 @@ export const DEFAULT_SETTINGS: Settings = {
   chips: DEFAULT_CHIPS,
 }
 
-const CONFIG_KEYS = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'season') as (keyof TournamentConfig)[]
+/** Impostazioni che valgono per tutti i tornei e non vengono copiate nel singolo torneo. */
+const GENERAL_ONLY = new Set(['season', 'levelSound', 'levelSoundSeconds'])
+const CONFIG_KEYS = Object.keys(DEFAULT_SETTINGS).filter((k) => !GENERAL_ONLY.has(k)) as (keyof TournamentConfig)[]
 
 /** Solo i campi di configurazione (per copiarli tra impostazioni e torneo). */
 export function pickConfig(src: TournamentConfig): TournamentConfig {
