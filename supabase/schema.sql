@@ -36,6 +36,10 @@ end $$;
 -- Accesso: chiunque abbia l'indirizzo dell'app (e quindi la chiave pubblica)
 -- può leggere e modificare. Va bene per un gruppo di amici; non condividere
 -- il link pubblicamente. Per proteggere le modifiche si può aggiungere il login.
+-- Permessi delle tabelle per l'app (i progetti Supabase recenti non li danno in automatico)
+grant usage on schema public to anon;
+grant select, insert, update, delete on public.players, public.tournaments, public.settings to anon;
+
 alter table public.players     enable row level security;
 alter table public.tournaments enable row level security;
 alter table public.settings    enable row level security;
