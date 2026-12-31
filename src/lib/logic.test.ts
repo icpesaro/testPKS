@@ -47,7 +47,7 @@ const base: Tournament = {
   buyIn: 20, rebuyCost: 20, addonCost: 10, startingStack: 10000, rebuyStack: 10000, addonStack: 5000,
   levels, payoutPercents: [50, 30, 20], clock: initialClock, updatedAt: 0,
   season: '2026/27', round: 1, gufoFee: 0, gufoMaxRound: null, civettaFee: 0, civettaMaxRound: null,
-  lateStack: 10000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true,
+  lateStack: 10000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true, chips: [],
   entries: [
     { playerId: 'a', name: 'Anna', rebuys: 1, addons: 0 },
     { playerId: 'b', name: 'Bruno', rebuys: 0, addons: 1, eliminatedAt: 300 },
@@ -127,6 +127,9 @@ describe('impostazioni', () => {
     const t = newTournament('n', s, [{ ...base, season: '2026/27' }, { ...base, season: '2025/26' }])
     expect(t).toMatchObject({ round: 2, name: 'Giornata 2', buyIn: 20, gufoFee: 1, startingStack: 35000, lateStack: 30000 })
     expect(t.levels[0]).toMatchObject({ smallBlind: 100, bigBlind: 200 })
+    expect(t.chips.map((c) => [c.name, c.value])).toEqual([
+      ['Nero', 100], ['Rosso', 500], ['Bianco', 1000], ['Verde', 5000], ['Blu', 10000],
+    ])
   })
 
   it('i tornei vecchi restano invariati (nessun Gufo, Civetta o costo)', () => {

@@ -1,4 +1,4 @@
-import type { Settings, Tournament, TournamentConfig } from '../types'
+import type { Chip, Settings, Tournament, TournamentConfig } from '../types'
 import { initialClock } from './clock'
 import { buildLevels, PRESETS } from './presets'
 
@@ -8,6 +8,14 @@ export function currentSeason(date = new Date()): string {
   const start = date.getMonth() >= 8 ? y : y - 1
   return `${start}/${String((start + 1) % 100).padStart(2, '0')}`
 }
+
+export const DEFAULT_CHIPS: Chip[] = [
+  { name: 'Nero', color: '#1a1a1a', value: 100 },
+  { name: 'Rosso', color: '#c62828', value: 500 },
+  { name: 'Bianco', color: '#f2f2f2', value: 1000 },
+  { name: 'Verde', color: '#2e7d32', value: 5000 },
+  { name: 'Blu', color: '#1565c0', value: 10000 },
+]
 
 export const DEFAULT_SETTINGS: Settings = {
   season: currentSeason(),
@@ -28,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   finalTableSize: 9,
   autoBalance: true,
   levels: buildLevels(PRESETS[1], 35000),
+  chips: DEFAULT_CHIPS,
 }
 
 const CONFIG_KEYS = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'season') as (keyof TournamentConfig)[]
@@ -63,6 +72,7 @@ export function normalizeTournament(t: Tournament): Tournament {
     tableSize: old.tableSize ?? 8,
     finalTableSize: old.finalTableSize ?? 9,
     autoBalance: old.autoBalance ?? true,
+    chips: old.chips ?? DEFAULT_CHIPS,
   }
 }
 

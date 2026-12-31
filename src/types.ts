@@ -6,6 +6,14 @@ export interface Level {
   isBreak: boolean
 }
 
+/** Colore e valore di una fiche, per la legenda accanto al timer. */
+export interface Chip {
+  name: string
+  /** Colore in formato #rrggbb. */
+  color: string
+  value: number
+}
+
 export interface Player {
   id: string
   name: string
@@ -84,6 +92,8 @@ export interface TournamentConfig {
   /** Ribilancia da solo i tavoli dopo ogni eliminazione. */
   autoBalance: boolean
   levels: Level[]
+  /** Legenda delle fiches. */
+  chips: Chip[]
 }
 
 /** Impostazioni generali: valori predefiniti per ogni nuovo torneo. */

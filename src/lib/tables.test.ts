@@ -18,7 +18,7 @@ function withTables(sizes: number[], extra: Partial<Entry>[] = []): Tournament {
     buyIn: 20, rebuyCost: 20, addonCost: 10, startingStack: 10000, rebuyStack: 10000, addonStack: 5000,
     levels: [], payoutPercents: null, clock: initialClock, updatedAt: 0, entries,
     season: '2026/27', round: 1, gufoFee: 1, gufoMaxRound: 11, civettaFee: 1, civettaMaxRound: null,
-    lateStack: 30000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true,
+    lateStack: 30000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true, chips: [],
   }
 }
 

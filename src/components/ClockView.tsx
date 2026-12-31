@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { beep, useNow } from '../hooks'
 import { formatMs, msToNextBreak, snapshot } from '../lib/clock'
 import { moveLabel } from '../lib/tables'
+import { ChipLegend } from './ChipLegend'
 import { activeEntries, prizePool, standings, totalChips } from '../lib/tournament'
 import type { Level, Tournament } from '../types'
 
@@ -68,6 +69,7 @@ export function ClockView({ t, big = false, sound = false }: { t: Tournament; bi
         <div><span>Montepremi</span><b>€ {fmt(prizePool(t))}</b></div>
         <div><span>Prossima pausa</span><b>{toBreak == null ? '—' : formatMs(toBreak)}</b></div>
       </div>
+      <ChipLegend chips={t.chips ?? []} />
       {(t.moves?.length ?? 0) > 0 && (
         <div className="clock-moves">
           <b>Spostamenti:</b>

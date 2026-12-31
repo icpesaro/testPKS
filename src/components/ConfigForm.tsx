@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { buildLevels, PRESETS } from '../lib/presets'
-import type { TournamentConfig } from '../types'
+import type { Chip, TournamentConfig } from '../types'
+import { ChipIcon } from './ChipLegend'
 import { LevelsEditor } from './LevelsEditor'
 
 type Props<T extends TournamentConfig> = {
@@ -57,6 +58,9 @@ export function ConfigForm<T extends TournamentConfig>({ value: c, onChange, wit
         <label>Ritardatari<input {...num('lateStack')} /></label>
       </section>
 
+      <h2>Colori delle fiches</h2>
+      <ChipsEditor chips={c.chips ?? []} onChange={(chips) => onChange({ chips })} />
+
       <h2>Tavoli</h2>
       <section className="form grid3">
         <label>Max per tavolo<input {...num('tableSize')} /></label>
@@ -91,5 +95,23 @@ export function ConfigForm<T extends TournamentConfig>({ value: c, onChange, wit
         </>
       )}
     </>
+  )
+}
+
+function ChipsEditor({ chips, onChange }: { chips: Chip[]; onChange: (chips: Chip[]) => void }) {
+  const set = (i: number, patch: Partial<Chip>) => onChange(chips.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+  return (
+    <div className="chips-editor">
+      {chips.map((c, i) => (
+        <div key={i} className="row">
+          <ChipIcon color={c.color} />
+          <input type="color" value={c.color} title="Colore" onChange={(e) => set(i, { color: e.target.value })} />
+          <input value={c.name} placeholder="Colore" onChange={(e) => set(i, { name: e.target.value })} />
+          <input inputMode="numeric" value={c.value} placeholder="Valore" onChange={(e) => set(i, { value: Math.max(0, Number(e.target.value) || 0) })} />
+          <button type="button" className="icon" title="Rimuovi" onClick={() => onChange(chips.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...chips, { name: '', color: '#888888', value: 0 }])}>+ Fiche</button>
+    </div>
   )
 }
