@@ -84,7 +84,8 @@ export function ConfigForm<T extends TournamentConfig>({ value: c, onChange, wit
 
       {withLevels && (
         <>
-          <h2>Struttura dei blind</h2>
+          <h2>Struttura dei blind generica</h2>
+          <p className="muted small">È la base di ogni nuovo torneo: viene copiata e, se serve, personalizzata nel torneo.</p>
           <div className="row wrap">
             {PRESETS.map((p) => (
               <button key={p.id} type="button" className={preset === p.id ? 'primary' : ''} onClick={() => applyPreset(p.id)}>{p.label}</button>

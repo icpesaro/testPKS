@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ConfigForm } from '../components/ConfigForm'
+import { StructureSection } from '../components/StructureSection'
+import type { Level } from '../types'
 import { newId, useSettings, useTournaments } from '../hooks'
 import { newTournament } from '../lib/settings'
 import { store } from '../store'
@@ -11,10 +13,10 @@ export function NewTournament() {
   const tournaments = useTournaments()
   if (settings.loading || tournaments.loading) return <div className="page muted">Caricamento…</div>
   // Parte dalla configurazione generale
-  return <NewTournamentForm initial={newTournament(newId(), settings.data, tournaments.data)} />
+  return <NewTournamentForm initial={newTournament(newId(), settings.data, tournaments.data)} base={settings.data.levels} />
 }
 
-function NewTournamentForm({ initial }: { initial: Tournament }) {
+function NewTournamentForm({ initial, base }: { initial: Tournament; base: Level[] }) {
   const nav = useNavigate()
   const [t, setT] = useState<Tournament>(initial)
   const [saving, setSaving] = useState(false)
@@ -49,7 +51,10 @@ function NewTournamentForm({ initial }: { initial: Tournament }) {
         <label>Stagione<input value={t.season} onChange={(e) => set({ season: e.target.value })} /></label>
       </section>
 
-      <ConfigForm value={t} onChange={set} />
+      <ConfigForm value={t} onChange={set} withLevels={false} />
+
+      <h2>Struttura dei blind</h2>
+      <StructureSection levels={t.levels} base={base} onChange={(levels) => set({ levels })} />
 
       <p className="muted">I premi vengono ripartiti in automatico in base agli iscritti; puoi cambiarli durante il torneo.</p>
       <div className="row savebar">

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ClockView } from '../components/ClockView'
-import { LevelsEditor } from '../components/LevelsEditor'
-import { newId, useNow, usePlayers, useTournament } from '../hooks'
+import { StructureSection } from '../components/StructureSection'
+import { newId, useNow, usePlayers, useSettings, useTournament } from '../hooks'
 import { addTime, goToLevel, pauseClock, snapshot, startClock } from '../lib/clock'
 import {
   activeEntries, civettaFeeFor, civettaPot, defaultPayouts, grossPool, gufoFeeFor, gufoPot, payoutAmounts,
@@ -22,6 +22,7 @@ export function TournamentPage() {
   const { tournament: t, loading, error, update } = useTournament(id)
   const [tab, setTab] = useState<Tab>('timer')
   const now = useNow(1000)
+  const settings = useSettings()
 
   if (loading && !t) return <div className="page muted">Caricamento…</div>
   if (!t) return <div className="page"><p className="error">{error ?? 'Torneo non trovato.'}</p><Link to="/">← Tornei</Link></div>
@@ -49,10 +50,11 @@ export function TournamentPage() {
       {tab === 'giocatori' && <PlayersTab t={t} run={run} />}
       {tab === 'premi' && <PrizesTab t={t} run={run} />}
       {tab === 'struttura' && (
-        <LevelsEditor
+        <StructureSection
           levels={t.levels}
+          base={settings.data.levels}
           currentIndex={snapshot(t.levels, t.clock, now).levelIndex}
-          onChange={(levels) => run((x) => ({ ...x, levels }))}
+          onChange={(levels) => edit({ levels })}
         />
       )}
       {tab === 'configurazione' && (

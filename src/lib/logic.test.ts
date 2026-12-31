@@ -132,6 +132,16 @@ describe('impostazioni', () => {
     ])
   })
 
+  it('la struttura dei blind è una copia: modificarla nel torneo non tocca quella generica', async () => {
+    const { sameLevels } = await import('./presets')
+    const s = { ...DEFAULT_SETTINGS, levels: structuredClone(DEFAULT_SETTINGS.levels) }
+    const t = newTournament('n', s, [])
+    expect(sameLevels(t.levels, s.levels)).toBe(true)
+    t.levels[0].smallBlind = 999
+    expect(s.levels[0].smallBlind).toBe(100)
+    expect(sameLevels(t.levels, s.levels)).toBe(false)
+  })
+
   it('i tornei vecchi restano invariati (nessun Gufo, Civetta o costo)', () => {
     const { gufoFee, civettaFee, orgCost, hostCost, ...old } = base
     void gufoFee; void civettaFee; void orgCost; void hostCost

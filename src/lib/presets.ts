@@ -41,3 +41,8 @@ export function buildLevels(p: Preset, stack: number): Level[] {
   })
   return levels
 }
+
+/** true se due strutture dei blind sono identiche. */
+export function sameLevels(a: Level[], b: Level[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
