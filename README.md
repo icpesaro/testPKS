@@ -5,6 +5,18 @@ di PC, telefono e TV, senza installare nulla.
 
 ## Funzionalità
 
+- **Configurazione generale** (⚙️ in alto), usata come base per ogni nuovo torneo e
+  modificabile torneo per torneo:
+  - quota per il montepremi generale (20 €), per il **Gufo** (1 €, solo fino all'11ª
+    giornata) e per la **Civetta** (1 €)
+  - fiches di partenza (35.000) e per i **ritardatari** (30.000)
+  - costi totali di organizzazione e di chi ospita, tolti dal montepremi generale
+  - tavoli da massimo 8, tavolo finale da 9, struttura dei blind
+- **Tavoli**: assegnazione manuale con un tocco (T1, T2…), spostamento a piacere su
+  qualsiasi tavolo e posto (con scambio se il posto è occupato), oppure sorteggio
+  casuale; bilanciamento automatico con il minor numero di spostamenti e lista degli
+  spostamenti da comunicare
+
 - **Timer dei blind** con avanzamento automatico, pausa e ripresa, ±1 minuto, avviso
   sonoro e schermata a tutto schermo per la TV, con lo schermo che non si spegne
 - **Strutture già pronte** (turbo, standard, lenta), modificabili livello per livello,
@@ -14,7 +26,8 @@ di PC, telefono e TV, senza installare nulla.
 - **Sorteggio di tavoli e posti**, con tavoli bilanciati
 - **Montepremi** calcolato da solo e ripartizione automatica o personalizzata
 - **Classifica finale** e **storico** di tutti i tornei
-- **Classifica di stagione** per anno: punti, vittorie, piazzamenti a premio, saldo
+- **Classifica di stagione**: punti, vittorie, piazzamenti a premio, saldo, con il
+  totale accumulato di Gufo e Civetta e dei costi
 - **Sincronizzazione in tempo reale** tra tutti i dispositivi (con Supabase)
 
 ## Avvio in locale
@@ -30,6 +43,8 @@ Senza configurazione l'app salva i dati **solo sul dispositivo** (badge "locale"
 
 1. Crea un account su [supabase.com](https://supabase.com) e un nuovo progetto.
 2. Apri **SQL Editor**, incolla il contenuto di [`supabase/schema.sql`](supabase/schema.sql) ed eseguilo.
+   (Se l'avevi già eseguito con una versione precedente, esegui solo le righe che
+   riguardano la tabella `settings`.)
 3. In **Project Settings → API** copia *Project URL* e *anon public key*.
 4. Copia `.env.example` in `.env` e inserisci i due valori.
 5. Riavvia `npm run dev`: in alto comparirà il badge "online".
@@ -48,8 +63,11 @@ gratis su Netlify, Vercel o Cloudflare Pages:
 
 ## Come si usa la sera del torneo
 
-1. **Nuovo torneo**: scegli quote, fiches e struttura dei blind.
-2. **Giocatori**: iscrivi i presenti; facoltativo il sorteggio dei posti.
+1. **Nuovo torneo**: i valori arrivano dalla configurazione generale; giornata e stagione
+   sono proposte da sole.
+2. **Giocatori**: iscrivi i presenti e assegna a ciascuno il tavolo con i pulsanti T1, T2…
+   (oppure usa il sorteggio casuale). Chi si iscrive a torneo iniziato è segnato come
+   ritardatario.
 3. **Timer → Inizia torneo**. Sulla TV apri "Schermo intero" e tocca lo schermo per
    attivare il suono.
 4. Segna rebuy, add-on ed eliminazioni da qualsiasi telefono.

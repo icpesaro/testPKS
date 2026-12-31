@@ -20,6 +20,7 @@ function Card({ t }: { t: Tournament }) {
       </div>
       <div className="muted">
         {new Date(t.date).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+        {t.round ? ` · giornata ${t.round}` : ''}
         {' · '}{t.entries.length} iscritti · € {prizePool(t)}
       </div>
       {t.status === 'running' && <div>In gioco: {activeEntries(t).length}</div>}

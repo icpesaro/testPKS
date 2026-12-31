@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Player, Tournament } from '../types'
+import type { Player, Settings, Tournament } from '../types'
 import type { Store } from './store'
 
 /**
@@ -44,11 +44,20 @@ export function createSupabaseStore(url: string, key: string): Store {
     async savePlayer(p) {
       check(await sb.from('players').upsert(p))
     },
+    async getSettings() {
+      const res = await sb.from('settings').select('data').eq('id', 'default').maybeSingle()
+      if (res.error) return null // tabella non ancora creata: si usano i valori predefiniti
+      return (res.data?.data as Partial<Settings> | undefined) ?? null
+    },
+    async saveSettings(settings) {
+      check(await sb.from('settings').upsert({ id: 'default', data: settings }))
+    },
     subscribe(onChange) {
       const channel = sb
         .channel(`poker-${Math.random().toString(36).slice(2)}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, onChange)
         .subscribe()
       return () => {
         void sb.removeChannel(channel)

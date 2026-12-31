@@ -18,7 +18,9 @@ export interface Entry {
   addons: number
   /** Momento dell'eliminazione (ms epoch). Assente se ancora in gioco. */
   eliminatedAt?: number
-  /** Tavolo e posto assegnati dal sorteggio (1-based). */
+  /** Arrivato in ritardo: parte con lo stack ridotto. */
+  late?: boolean
+  /** Tavolo e posto assegnati (1-based). */
   table?: number
   seat?: number
 }
@@ -50,18 +52,54 @@ export interface Move {
 
 export type TournamentStatus = 'setup' | 'running' | 'finished'
 
-export interface Tournament {
+/** Configurazione economica e di gioco di un torneo (le impostazioni generali sono i valori predefiniti). */
+export interface TournamentConfig {
+  /** Quota per giocatore che va nel montepremi generale del torneo. */
+  buyIn: number
+  /** Quota per giocatore per il montepremi Gufo. */
+  gufoFee: number
+  /** Il Gufo si raccoglie solo fino a questa giornata (null = sempre). */
+  gufoMaxRound: number | null
+  /** Quota per giocatore per il montepremi Civetta. */
+  civettaFee: number
+  /** La Civetta si raccoglie solo fino a questa giornata (null = sempre). */
+  civettaMaxRound: number | null
+  /** Fiches di partenza. */
+  startingStack: number
+  /** Fiches di partenza per chi arriva in ritardo. */
+  lateStack: number
+  /** Costi totali dell'organizzazione, tolti dal montepremi generale. */
+  orgCost: number
+  /** Costi totali per chi ospita, tolti dal montepremi generale. */
+  hostCost: number
+  /** Rebuy e add-on: costo 0 = non previsti. */
+  rebuyCost: number
+  addonCost: number
+  rebuyStack: number
+  addonStack: number
+  /** Giocatori massimi ai tavoli intermedi. */
+  tableSize: number
+  /** Giocatori al tavolo finale. */
+  finalTableSize: number
+  /** Ribilancia da solo i tavoli dopo ogni eliminazione. */
+  autoBalance: boolean
+  levels: Level[]
+}
+
+/** Impostazioni generali: valori predefiniti per ogni nuovo torneo. */
+export interface Settings extends TournamentConfig {
+  /** Stagione in corso, es. "2026/27". */
+  season: string
+}
+
+export interface Tournament extends TournamentConfig {
   id: string
   name: string
   date: string // YYYY-MM-DD
+  season: string
+  /** Numero della giornata nella stagione. */
+  round: number
   status: TournamentStatus
-  buyIn: number
-  rebuyCost: number
-  addonCost: number
-  startingStack: number
-  rebuyStack: number
-  addonStack: number
-  levels: Level[]
   /** Percentuali del montepremi; null = automatiche in base agli iscritti. */
   payoutPercents: number[] | null
   entries: Entry[]

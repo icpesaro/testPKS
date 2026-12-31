@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Level, Tournament } from '../types'
 import { addTime, goToLevel, initialClock, msToNextBreak, pauseClock, snapshot, startClock } from './clock'
-import { payoutAmounts, prizePool, standings } from './tournament'
+import { civettaPot, gufoPot, payoutAmounts, prizePool, spentBy, standings, totalChips, totalCollected } from './tournament'
+import { currentSeason, newTournament, normalizeTournament, DEFAULT_SETTINGS } from './settings'
 import { seasonStats } from './stats'
 
 const L = (minutes: number, isBreak = false): Level => ({ smallBlind: 1, bigBlind: 2, ante: 0, minutes, isBreak })
@@ -45,6 +46,8 @@ const base: Tournament = {
   id: 't', name: 'T', date: '2026-01-01', status: 'running',
   buyIn: 20, rebuyCost: 20, addonCost: 10, startingStack: 10000, rebuyStack: 10000, addonStack: 5000,
   levels, payoutPercents: [50, 30, 20], clock: initialClock, updatedAt: 0,
+  season: '2026/27', round: 1, gufoFee: 0, gufoMaxRound: null, civettaFee: 0, civettaMaxRound: null,
+  lateStack: 10000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true,
   entries: [
     { playerId: 'a', name: 'Anna', rebuys: 1, addons: 0 },
     { playerId: 'b', name: 'Bruno', rebuys: 0, addons: 1, eliminatedAt: 300 },
@@ -79,3 +82,58 @@ describe('torneo', () => {
   })
 })
 
+
+describe('configurazione economica', () => {
+  const t: Tournament = {
+    ...base,
+    buyIn: 20, gufoFee: 1, gufoMaxRound: 11, civettaFee: 1, civettaMaxRound: null,
+    orgCost: 5, hostCost: 10, round: 3, startingStack: 35000, lateStack: 30000,
+    entries: base.entries.map((e, i) => ({ ...e, rebuys: 0, addons: 0, late: i === 3 })),
+  }
+
+  it('montepremi generale al netto dei costi, Gufo e Civetta a parte', () => {
+    expect(prizePool(t)).toBe(4 * 20 - 5 - 10)
+    expect(gufoPot(t)).toBe(4)
+    expect(civettaPot(t)).toBe(4)
+    expect(totalCollected(t)).toBe(4 * 22)
+    expect(spentBy(t, t.entries[0])).toBe(22)
+  })
+
+  it('il Gufo si raccoglie solo fino alla giornata limite', () => {
+    const late = { ...t, round: 12 }
+    expect(gufoPot(late)).toBe(0)
+    expect(civettaPot(late)).toBe(4)
+    expect(spentBy(late, late.entries[0])).toBe(21)
+  })
+
+  it('i ritardatari partono con meno fiches', () => {
+    expect(totalChips(t)).toBe(3 * 35000 + 30000)
+  })
+
+  it('premi calcolati sul montepremi netto', () => {
+    expect(payoutAmounts(t)).toEqual([33, 19, 13]) // 65 € × 50/30/20, arrotondamento al primo
+  })
+})
+
+describe('impostazioni', () => {
+  it('stagione da settembre ad agosto', () => {
+    expect(currentSeason(new Date('2026-12-31'))).toBe('2026/27')
+    expect(currentSeason(new Date('2027-08-31'))).toBe('2026/27')
+    expect(currentSeason(new Date('2027-09-01'))).toBe('2027/28')
+  })
+
+  it('nuovo torneo: copia le impostazioni e numera la giornata', () => {
+    const s = { ...DEFAULT_SETTINGS, season: '2026/27' }
+    const t = newTournament('n', s, [{ ...base, season: '2026/27' }, { ...base, season: '2025/26' }])
+    expect(t).toMatchObject({ round: 2, name: 'Giornata 2', buyIn: 20, gufoFee: 1, startingStack: 35000, lateStack: 30000 })
+    expect(t.levels[0]).toMatchObject({ smallBlind: 100, bigBlind: 200 })
+  })
+
+  it('i tornei vecchi restano invariati (nessun Gufo, Civetta o costo)', () => {
+    const { gufoFee, civettaFee, orgCost, hostCost, ...old } = base
+    void gufoFee; void civettaFee; void orgCost; void hostCost
+    const t = normalizeTournament(old as Tournament)
+    expect(prizePool(t)).toBe(prizePool(base))
+    expect(gufoPot(t)).toBe(0)
+  })
+})

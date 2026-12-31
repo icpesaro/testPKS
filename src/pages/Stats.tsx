@@ -1,36 +1,45 @@
 import { useMemo, useState } from 'react'
 import { useTournaments } from '../hooks'
-import { seasonStats } from '../lib/stats'
+import { seasonStats, seasonTotals } from '../lib/stats'
 
 const money = (n: number) => `${n > 0 ? '+' : ''}€ ${n}`
 
 export function Stats() {
   const { data, loading, error } = useTournaments()
-  const years = useMemo(
-    () => [...new Set(data.filter((t) => t.status === 'finished').map((t) => t.date.slice(0, 4)))].sort().reverse(),
-    [data],
-  )
-  const [year, setYear] = useState<string>('tutti')
-  const filtered = year === 'tutti' ? data : data.filter((t) => t.date.startsWith(year))
+  const seasons = useMemo(() => [...new Set(data.map((t) => t.season))].sort().reverse(), [data])
+  const [chosen, setChosen] = useState<string | null>(null)
+  const season = chosen ?? seasons[0] ?? 'tutti'
+  const filtered = season === 'tutti' ? data : data.filter((t) => t.season === season)
   const rows = seasonStats(filtered)
-  const played = filtered.filter((t) => t.status === 'finished').length
+  const tot = seasonTotals(filtered)
+  const played = tot.tournaments
 
   return (
     <div className="page">
       <div className="row between wrap">
         <h1>Classifica</h1>
-        <select value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="tutti">Sempre</option>
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        <select value={season} onChange={(e) => setChosen(e.target.value)}>
+          {seasons.map((y) => <option key={y} value={y}>Stagione {y}</option>)}
+          <option value="tutti">Tutte le stagioni</option>
         </select>
       </div>
       {error && <p className="error">Errore: {error}</p>}
       {loading && <p className="muted">Caricamento…</p>}
       {!loading && rows.length === 0 && <p className="muted">La classifica appare dopo il primo torneo concluso.</p>}
+      {played > 0 && (
+        <div className="pots">
+          <div><span>Tornei conclusi</span><b>{played}</b></div>
+          <div><span>🦉 Gufo accumulato</span><b>€ {tot.gufo}</b></div>
+          <div><span>🦉 Civetta accumulata</span><b>€ {tot.civetta}</b></div>
+          <div><span>Montepremi distribuiti</span><b>€ {tot.general}</b></div>
+          <div><span>Costi organizzazione</span><b>€ {tot.orgCost}</b></div>
+          <div><span>Costi chi ospita</span><b>€ {tot.hostCost}</b></div>
+        </div>
+      )}
       {rows.length > 0 && (
         <>
           <p className="muted small">
-            {played} tornei conclusi. Punti: (iscritti − posizione + 1), +5 se a premio.
+            Punti: (iscritti − posizione + 1), +5 se a premio. "Speso" comprende le quote di Gufo e Civetta.
           </p>
           <div className="table-wrap">
             <table className="stats">

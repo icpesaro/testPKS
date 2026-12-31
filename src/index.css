@@ -68,8 +68,8 @@ label.inline { flex-direction: row; align-items: center; gap: 0.5rem; }
 .card-running { border-left: 4px solid var(--green); }
 .card-head { display: flex; justify-content: space-between; margin-bottom: 0.3rem; }
 
-.tabs { display: flex; gap: 0.3rem; margin: 0.8rem 0; overflow-x: auto; }
-.tabs button { flex: 1; background: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.8rem 0; }
+.tabs button { flex: 1 1 auto; background: none; padding: 0.55em 0.6em; }
 .tabs button.active { background: var(--felt); border-color: var(--accent); }
 
 .levels table, .prizes, .stats { width: 100%; border-collapse: collapse; }
@@ -137,3 +137,27 @@ label.inline { flex-direction: row; align-items: center; gap: 0.5rem; }
 .clock-moves { margin-top: 1rem; padding: 0.6rem 1rem; border: 2px solid var(--accent); border-radius: 12px; background: #3b3216cc; text-align: left; }
 .clock-moves b { color: var(--accent); }
 .clock-big .clock-moves { font-size: clamp(1rem, 2.2vw, 1.8rem); }
+
+.register { margin: 0.6rem 0; }
+.register .row { margin: 0.4rem 0; }
+label.check { flex-direction: row; align-items: center; gap: 0.5rem; }
+label.check input { width: auto; }
+select { max-width: 100%; }
+details { margin: 1rem 0; }
+summary { cursor: pointer; color: var(--muted); }
+.tag.late { background: #5a3d12; color: var(--accent); margin-left: 0; }
+.tbl { min-width: 2.6em; padding: 0.45em 0.5em; font-weight: 600; }
+.mover { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.6rem; background: var(--panel); border-radius: 8px; }
+.list li.open { background: #0e2b22; }
+.breakdown { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+.breakdown td { padding: 0.35rem 0.3rem; border-bottom: 1px solid var(--line); }
+.breakdown td:last-child { text-align: right; white-space: nowrap; }
+.breakdown tr.total td { font-weight: 700; color: var(--accent); }
+.savebar { position: sticky; bottom: 0; background: var(--bg); padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.pots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.6rem; margin: 1rem 0; }
+.pots div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem; }
+.pots span { display: block; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+.pots b { font-size: 1.4rem; color: var(--accent); }
+input[type='checkbox'] { width: 1.25em; height: 1.25em; padding: 0; flex: none; accent-color: var(--accent); }
+.levels input { font-size: 0.9rem; padding: 0.35em 0.3em; }
+@media (max-width: 560px) { .levels th, .levels td { padding: 0.2rem 0.15rem; } }

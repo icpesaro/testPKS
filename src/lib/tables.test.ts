@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry, Tournament } from '../types'
 import { initialClock } from './clock'
-import { balanceTables, drawSeats, moveLabel, tablesNeeded } from './tables'
+import { balanceTables, drawSeats, moveLabel, movePlayer, seatPlayer, tablesNeeded } from './tables'
 
 /** Crea un torneo con i tavoli indicati, es. [8, 7, 6]. */
 function withTables(sizes: number[], extra: Partial<Entry>[] = []): Tournament {
@@ -17,6 +17,8 @@ function withTables(sizes: number[], extra: Partial<Entry>[] = []): Tournament {
     id: 't', name: 'T', date: '2026-01-01', status: 'running',
     buyIn: 20, rebuyCost: 20, addonCost: 10, startingStack: 10000, rebuyStack: 10000, addonStack: 5000,
     levels: [], payoutPercents: null, clock: initialClock, updatedAt: 0, entries,
+    season: '2026/27', round: 1, gufoFee: 1, gufoMaxRound: 11, civettaFee: 1, civettaMaxRound: null,
+    lateStack: 30000, orgCost: 0, hostCost: 0, tableSize: 8, finalTableSize: 9, autoBalance: true,
   }
 }
 
@@ -135,5 +137,40 @@ describe('bilanciamento', () => {
     const luca = t.moves!.filter((m) => m.playerId === 't1s1')
     expect(luca).toHaveLength(1)
     expect(moveLabel(luca[0])).toMatch(/^t1s1 passa dal tavolo 3 al tavolo 2/)
+  })
+})
+
+describe('assegnazione e spostamenti manuali', () => {
+  it('prima assegnazione: nessuna riga negli spostamenti', () => {
+    let t = withTables([], [{}, {}])
+    t = movePlayer(t, 'x0', 1)
+    t = movePlayer(t, 'x1', 2, 5)
+    expect(t.entries.map((e) => [e.table, e.seat])).toEqual([[1, 1], [2, 5]])
+    expect(t.moves ?? []).toHaveLength(0)
+  })
+
+  it('spostamento a piacere: registrato nella lista', () => {
+    const t = movePlayer(withTables([3, 3]), 't1s1', 2)
+    expect(t.entries.find((e) => e.playerId === 't1s1')).toMatchObject({ table: 2, seat: 4 })
+    expect(moveLabel(t.moves![0])).toBe('t1s1 passa dal tavolo 1 al tavolo 2 (posto 4)')
+  })
+
+  it('posto occupato: i due giocatori si scambiano', () => {
+    const t = movePlayer(withTables([3, 3]), 't1s1', 2, 2)
+    expect(t.entries.find((e) => e.playerId === 't1s1')).toMatchObject({ table: 2, seat: 2 })
+    expect(t.entries.find((e) => e.playerId === 't2s2')).toMatchObject({ table: 1, seat: 1 })
+    expect(t.moves).toHaveLength(2)
+  })
+
+  it('ritardatario: si siede al tavolo con meno giocatori', () => {
+    const t = seatPlayer(withTables([8, 7], [{}]), 'x0')
+    expect(t.entries.find((e) => e.playerId === 'x0')).toMatchObject({ table: 2, seat: 8 })
+  })
+
+  it('le dimensioni dei tavoli seguono la configurazione', () => {
+    expect(tablesNeeded(10, 6, 10)).toBe(1)
+    expect(tablesNeeded(11, 6, 10)).toBe(2)
+    const t = drawSeats({ ...withTables([], Array(14).fill({})), tableSize: 6, finalTableSize: 8 }, rand)
+    expect(sizes(t)).toEqual([5, 5, 4])
   })
 })

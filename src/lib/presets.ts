@@ -14,19 +14,26 @@ export interface Preset {
   minutes: number
   breakEvery: number
   breakMinutes: number
-  stack: number
 }
 
 export const PRESETS: Preset[] = [
-  { id: 'turbo', label: 'Turbo (10 min)', minutes: 10, breakEvery: 6, breakMinutes: 10, stack: 10000 },
-  { id: 'standard', label: 'Standard (15 min)', minutes: 15, breakEvery: 4, breakMinutes: 10, stack: 10000 },
-  { id: 'slow', label: 'Lento (20 min)', minutes: 20, breakEvery: 4, breakMinutes: 15, stack: 15000 },
+  { id: 'turbo', label: 'Turbo (10 min)', minutes: 10, breakEvery: 6, breakMinutes: 10 },
+  { id: 'standard', label: 'Standard (15 min)', minutes: 15, breakEvery: 4, breakMinutes: 10 },
+  { id: 'slow', label: 'Lento (20 min)', minutes: 20, breakEvery: 4, breakMinutes: 15 },
 ]
 
-/** Struttura dei blind con ante (big blind ante) dal livello 5 e pause regolari. */
-export function buildLevels(p: Preset): Level[] {
+/** Moltiplicatore dei blind in base allo stack: con 35.000 fiches si parte da 100/200. */
+export function blindMultiplier(stack: number): number {
+  if (stack >= 25000) return 4
+  if (stack >= 15000) return 2
+  return 1
+}
+
+/** Struttura dei blind con ante (big blind ante) dal livello 5 e pause regolari, adattata allo stack. */
+export function buildLevels(p: Preset, stack: number): Level[] {
+  const m = blindMultiplier(stack)
   const levels: Level[] = []
-  BLINDS.forEach(([sb, bb], i) => {
+  BLINDS.map(([sb, bb]) => [sb * m, bb * m]).forEach(([sb, bb], i) => {
     if (i > 0 && i % p.breakEvery === 0) {
       levels.push({ smallBlind: 0, bigBlind: 0, ante: 0, minutes: p.breakMinutes, isBreak: true })
     }

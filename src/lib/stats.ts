@@ -1,5 +1,5 @@
 import type { Tournament } from '../types'
-import { spentBy, standings } from './tournament'
+import { civettaPot, grossPool, gufoPot, prizePool, spentBy, standings } from './tournament'
 
 export interface PlayerStats {
   playerId: string
@@ -41,4 +41,28 @@ export function seasonStats(tournaments: Tournament[]): PlayerStats[] {
     }
   }
   return [...map.values()].sort((a, b) => b.points - a.points || b.net - a.net)
+}
+
+export interface SeasonTotals {
+  tournaments: number
+  /** Montepremi generali distribuiti. */
+  general: number
+  gufo: number
+  civetta: number
+  orgCost: number
+  hostCost: number
+}
+
+/** Totali della stagione sui tornei conclusi: quanto si è accumulato in Gufo e Civetta e quanto è andato in costi. */
+export function seasonTotals(tournaments: Tournament[]): SeasonTotals {
+  const done = tournaments.filter((t) => t.status === 'finished')
+  return {
+    tournaments: done.length,
+    general: done.reduce((a, t) => a + prizePool(t), 0),
+    gufo: done.reduce((a, t) => a + gufoPot(t), 0),
+    civetta: done.reduce((a, t) => a + civettaPot(t), 0),
+    // i costi detratti non possono superare l'incasso
+    orgCost: done.reduce((a, t) => a + Math.min(t.orgCost, grossPool(t)), 0),
+    hostCost: done.reduce((a, t) => a + Math.min(t.hostCost, Math.max(0, grossPool(t) - t.orgCost)), 0),
+  }
 }

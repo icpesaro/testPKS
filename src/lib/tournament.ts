@@ -13,22 +13,49 @@ export function payoutPercents(t: Tournament): number[] {
   return t.payoutPercents ?? defaultPayouts(t.entries.length)
 }
 
-export function prizePool(t: Tournament): number {
+/** Quota di un giocatore per il Gufo in questo torneo (0 oltre la giornata limite). */
+export function gufoFeeFor(t: Tournament): number {
+  return t.gufoMaxRound == null || !t.round || t.round <= t.gufoMaxRound ? t.gufoFee : 0
+}
+
+/** Quota di un giocatore per la Civetta in questo torneo (0 oltre la giornata limite). */
+export function civettaFeeFor(t: Tournament): number {
+  return t.civettaMaxRound == null || !t.round || t.round <= t.civettaMaxRound ? t.civettaFee : 0
+}
+
+/** Incasso del montepremi generale prima delle detrazioni: quote, rebuy e add-on. */
+export function grossPool(t: Tournament): number {
   return t.entries.reduce(
     (sum, e) => sum + t.buyIn + e.rebuys * t.rebuyCost + e.addons * t.addonCost,
     0,
   )
 }
 
+/** Montepremi generale da distribuire: incasso meno i costi di organizzazione e di chi ospita. */
+export function prizePool(t: Tournament): number {
+  return Math.max(0, grossPool(t) - t.orgCost - t.hostCost)
+}
+
+export const gufoPot = (t: Tournament) => t.entries.length * gufoFeeFor(t)
+export const civettaPot = (t: Tournament) => t.entries.length * civettaFeeFor(t)
+
+/** Tutto quello che si raccoglie nella serata. */
+export function totalCollected(t: Tournament): number {
+  return grossPool(t) + gufoPot(t) + civettaPot(t)
+}
+
+export const stackFor = (t: Tournament, e: Entry) => (e.late ? t.lateStack : t.startingStack)
+
 export function totalChips(t: Tournament): number {
   return t.entries.reduce(
-    (sum, e) => sum + t.startingStack + e.rebuys * t.rebuyStack + e.addons * t.addonStack,
+    (sum, e) => sum + stackFor(t, e) + e.rebuys * t.rebuyStack + e.addons * t.addonStack,
     0,
   )
 }
 
+/** Quanto paga un giocatore nella serata (montepremi generale, Gufo, Civetta, rebuy, add-on). */
 export function spentBy(t: Tournament, e: Entry): number {
-  return t.buyIn + e.rebuys * t.rebuyCost + e.addons * t.addonCost
+  return t.buyIn + gufoFeeFor(t) + civettaFeeFor(t) + e.rebuys * t.rebuyCost + e.addons * t.addonCost
 }
 
 /** Premi in euro interi per posizione; l'arrotondamento residuo va al primo. */

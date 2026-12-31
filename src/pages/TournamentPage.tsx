@@ -5,13 +5,17 @@ import { LevelsEditor } from '../components/LevelsEditor'
 import { newId, useNow, usePlayers, useTournament } from '../hooks'
 import { addTime, goToLevel, pauseClock, snapshot, startClock } from '../lib/clock'
 import {
-  activeEntries, defaultPayouts, payoutAmounts, payoutPercents, prizePool, spentBy, standings,
+  activeEntries, civettaFeeFor, civettaPot, defaultPayouts, grossPool, gufoFeeFor, gufoPot, payoutAmounts,
+  payoutPercents, prizePool, spentBy, standings, totalCollected,
 } from '../lib/tournament'
-import { balanceTables, drawSeats, moveLabel, tablesOf } from '../lib/tables'
+import {
+  balanceTables, drawSeats, freeSeats, movePlayer, moveLabel, seatPlayer, tableNumbers, tablesNeeded, tablesOf,
+} from '../lib/tables'
+import { ConfigForm } from '../components/ConfigForm'
 import { store } from '../store'
 import type { Entry, Tournament } from '../types'
 
-type Tab = 'timer' | 'giocatori' | 'premi' | 'struttura'
+type Tab = 'timer' | 'giocatori' | 'premi' | 'struttura' | 'configurazione'
 
 export function TournamentPage() {
   const { id = '' } = useParams()
@@ -24,6 +28,8 @@ export function TournamentPage() {
 
   const run = (fn: (t: Tournament) => Tournament) =>
     update(fn).catch((e: Error) => alert(`Salvataggio non riuscito: ${e.message}`))
+  // Il valore va letto subito dall'evento: il salvataggio è asincrono
+  const edit = (patch: Partial<Tournament>) => run((x) => ({ ...x, ...patch }))
 
   return (
     <div className="page">
@@ -33,9 +39,9 @@ export function TournamentPage() {
       </div>
       {error && <p className="error">Problema di connessione: {error}</p>}
       <div className="tabs">
-        {(['timer', 'giocatori', 'premi', 'struttura'] as Tab[]).map((x) => (
+        {(['timer', 'giocatori', 'premi', 'struttura', 'configurazione'] as Tab[]).map((x) => (
           <button key={x} className={tab === x ? 'active' : ''} onClick={() => setTab(x)}>
-            {x[0].toUpperCase() + x.slice(1)}
+            {x === 'configurazione' ? '⚙️' : x[0].toUpperCase() + x.slice(1)}
           </button>
         ))}
       </div>
@@ -48,6 +54,21 @@ export function TournamentPage() {
           currentIndex={snapshot(t.levels, t.clock, now).levelIndex}
           onChange={(levels) => run((x) => ({ ...x, levels }))}
         />
+      )}
+      {tab === 'configurazione' && (
+        <>
+          <h2>Torneo</h2>
+          <section className="form grid3">
+            <label>Nome<input value={t.name} onChange={(e) => edit({ name: e.target.value })} /></label>
+            <label>Data<input type="date" value={t.date} onChange={(e) => edit({ date: e.target.value })} /></label>
+            <label>Giornata n°
+              <input inputMode="numeric" value={t.round} onChange={(e) => edit({ round: Math.max(1, Number(e.target.value) || 1) })} />
+            </label>
+            <label>Stagione<input value={t.season} onChange={(e) => edit({ season: e.target.value })} /></label>
+          </section>
+          <p className="muted small">Le modifiche valgono solo per questo torneo e si salvano subito.</p>
+          <ConfigForm value={t} withLevels={false} onChange={edit} />
+        </>
       )}
     </div>
   )
@@ -103,18 +124,28 @@ function TimerTab({ t, run, now: renderNow }: { t: Tournament; run: Run; now: nu
 function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
   const { data: players } = usePlayers()
   const [name, setName] = useState('')
+  const [late, setLate] = useState<boolean | null>(null)
+  const [newTable, setNewTable] = useState<string>('auto')
   const finished = t.status === 'finished'
   const active = activeEntries(t)
   const rows = standings(t)
   const inTournament = new Set(t.entries.map((e) => e.playerId))
   const suggestions = players.filter((p) => !inTournament.has(p.id))
   const tables = tablesOf(t)
-  const hasSeats = active.some((e) => e.table != null)
+  const used = tableNumbers(t)
+  const hasSeats = used.length > 0
   const moves = t.moves ?? []
+  const isLate = late ?? t.status === 'running' // dopo l'inizio, i nuovi iscritti sono ritardatari
+  // Tavoli proposti per l'assegnazione: quelli in uso più quelli che servono per tutti i giocatori
+  const tableChoices = [...new Set([...used, ...Array.from({ length: tablesNeeded(active.length, t.tableSize, t.finalTableSize) }, (_, i) => i + 1)])].sort((a, b) => a - b)
+  const nextTable = Math.max(0, ...tableChoices) + 1
 
-  /** Modifica un giocatore e poi ribilancia i tavoli (se i posti sono già stati sorteggiati). */
-  const patch = (playerId: string, fn: (e: Entry) => Entry) =>
-    run((x) => balanceTables({ ...x, entries: x.entries.map((e) => (e.playerId === playerId ? fn(e) : e)) }))
+  const balanced = (x: Tournament) => (x.autoBalance ? balanceTables(x) : x)
+  const patch = (playerId: string, fn: (e: Entry) => Entry, rebalance = false) =>
+    run((x) => {
+      const next = { ...x, entries: x.entries.map((e) => (e.playerId === playerId ? fn(e) : e)) }
+      return rebalance ? balanced(next) : next
+    })
 
   const register = async (raw: string) => {
     const n = raw.trim()
@@ -126,16 +157,19 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
       await store.savePlayer(p)
     }
     const player = p
-    await run((x) =>
-      balanceTables({ ...x, entries: [...x.entries, { playerId: player.id, name: player.name, rebuys: 0, addons: 0 }] }),
-    )
+    await run((x) => {
+      const next = { ...x, entries: [...x.entries, { playerId: player.id, name: player.name, rebuys: 0, addons: 0, late: isLate }] }
+      if (newTable === 'none') return next
+      if (newTable === 'auto') return seatPlayer(next, player.id)
+      return movePlayer(next, player.id, Number(newTable))
+    })
     setName('')
   }
 
   const eliminate = (e: Entry) => {
     if (!confirm(`Eliminare ${e.name}?`)) return
     // Il posto resta memorizzato: se l'eliminazione viene annullata, il giocatore torna dov'era (se libero)
-    void patch(e.playerId, (x) => ({ ...x, eliminatedAt: Date.now() }))
+    void patch(e.playerId, (x) => ({ ...x, eliminatedAt: Date.now() }), true)
   }
 
   const draw = () => {
@@ -149,36 +183,36 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
     void run((x) => ({ ...x, status: 'finished', finishedAt: Date.now(), clock: pauseClock(x.levels, x.clock, Date.now()) }))
   }
 
-  const playerRow = (e: Entry) => (
-    <li key={e.playerId}>
-      <div>
-        <b>{e.seat != null && <span className="seat">{e.seat}</span>}{e.name}</b>
-        <div className="muted small">
-          {e.rebuys > 0 && `rebuy ×${e.rebuys} `}{e.addons > 0 && `add-on ×${e.addons} `}€ {spentBy(t, e)}
-        </div>
-      </div>
-      {!finished && (
-        <div className="actions">
-          <button onClick={() => void patch(e.playerId, (x) => ({ ...x, rebuys: x.rebuys + 1 }))}>Rebuy</button>
-          <button onClick={() => void patch(e.playerId, (x) => ({ ...x, addons: x.addons + 1 }))}>Add-on</button>
-          <button className="danger" onClick={() => eliminate(e)}>Fuori</button>
-        </div>
-      )}
-    </li>
-  )
+  const rowProps = { t, finished, tableChoices, nextTable, run, patch, eliminate }
 
   return (
     <>
       {!finished && (
-        <form className="row" onSubmit={(ev) => { ev.preventDefault(); void register(name) }}>
-          <input list="players" placeholder="Nome giocatore" value={name} onChange={(e) => setName(e.target.value)} />
-          <datalist id="players">{suggestions.map((p) => <option key={p.id} value={p.name} />)}</datalist>
-          <button className="primary" type="submit">Iscrivi</button>
+        <form className="register" onSubmit={(ev) => { ev.preventDefault(); void register(name) }}>
+          <div className="row">
+            <input list="players" placeholder="Nome giocatore" value={name} onChange={(e) => setName(e.target.value)} />
+            <datalist id="players">{suggestions.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+            <button className="primary" type="submit">Iscrivi</button>
+          </div>
+          <div className="row wrap">
+            <label className="inline">Tavolo
+              <select value={newTable} onChange={(e) => setNewTable(e.target.value)}>
+                <option value="auto">{hasSeats ? 'Automatico (più libero)' : 'Da assegnare'}</option>
+                {hasSeats && <option value="none">Da assegnare</option>}
+                {tableChoices.map((n) => <option key={n} value={n}>Tavolo {n}</option>)}
+                <option value={nextTable}>Nuovo tavolo ({nextTable})</option>
+              </select>
+            </label>
+            <label className="inline check">
+              <input type="checkbox" checked={isLate} onChange={(e) => setLate(e.target.checked)} />
+              Ritardatario ({t.lateStack.toLocaleString('it-IT')} fiches)
+            </label>
+          </div>
         </form>
       )}
       {!finished && suggestions.length > 0 && (
         <div className="chips">
-          {suggestions.slice(0, 20).map((p) => (
+          {suggestions.slice(0, 30).map((p) => (
             <button key={p.id} className="chip" onClick={() => void register(p.name)}>+ {p.name}</button>
           ))}
         </div>
@@ -186,25 +220,27 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
 
       {!finished && active.length > 1 && (
         <div className="row wrap">
-          <button onClick={draw}>🎲 {hasSeats ? 'Rifai sorteggio posti' : 'Sorteggia posti'}</button>
-          <span className="muted small">Tavoli da max 8, tavolo finale da 9. Dopo il sorteggio i tavoli si bilanciano da soli.</span>
+          <button onClick={draw}>🎲 {hasSeats ? 'Rifai sorteggio' : 'Sorteggio casuale'}</button>
+          {hasSeats && <button onClick={() => void run((x) => balanceTables(x))}>⚖️ Bilancia ora</button>}
+          <span className="muted small">
+            Tavoli da max {t.tableSize}, finale da {t.finalTableSize}.
+            {t.autoBalance ? ' Dopo ogni eliminazione si bilanciano da soli.' : ' Bilanciamento automatico spento.'}
+          </span>
         </div>
       )}
 
       <h2>In gioco ({active.length})</h2>
-      {hasSeats ? (
-        tables.map(({ table, players: ps }) => (
-          <section key={table ?? 'none'} className="table-group">
+      {tables.map(({ table, players: ps }) => (
+        <section key={table ?? 'none'} className="table-group">
+          {hasSeats && (
             <h3>
-              {table == null ? 'Senza posto' : active.length <= 9 && tables.length === 1 ? `Tavolo finale (${table})` : `Tavolo ${table}`}
+              {table == null ? 'Da assegnare' : used.length === 1 && active.length <= t.finalTableSize ? `Tavolo finale (${table})` : `Tavolo ${table}`}
               <span className="muted"> · {ps.length} giocatori</span>
             </h3>
-            <ul className="list">{ps.map(playerRow)}</ul>
-          </section>
-        ))
-      ) : (
-        <ul className="list">{active.map(playerRow)}</ul>
-      )}
+          )}
+          <ul className="list">{ps.map((e) => <PlayerRow key={e.playerId} e={e} {...rowProps} />)}</ul>
+        </section>
+      ))}
 
       {!finished && active.length === 1 && t.entries.length > 1 && (
         <button className="primary big" onClick={finish}>🏆 Concludi torneo</button>
@@ -222,8 +258,10 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
                 </div>
                 {!finished && (
                   <div className="actions">
-                    <button title="Annulla l'eliminazione (errore)" onClick={() => void patch(r.entry.playerId, (x) => ({ ...x, eliminatedAt: undefined }))}>Annulla</button>
-                    <button title="Rientra pagando un rebuy" onClick={() => void patch(r.entry.playerId, (x) => ({ ...x, eliminatedAt: undefined, rebuys: x.rebuys + 1, table: undefined, seat: undefined }))}>Rientra</button>
+                    <button title="Annulla l'eliminazione (errore)" onClick={() => void patch(r.entry.playerId, (x) => ({ ...x, eliminatedAt: undefined }), true)}>Annulla</button>
+                    {t.rebuyCost > 0 && (
+                      <button title="Rientra pagando un rebuy" onClick={() => void patch(r.entry.playerId, (x) => ({ ...x, eliminatedAt: undefined, rebuys: x.rebuys + 1, table: undefined, seat: undefined }), true)}>Rientra</button>
+                    )}
                   </div>
                 )}
               </li>
@@ -250,6 +288,83 @@ function PlayersTab({ t, run }: { t: Tournament; run: Run }) {
   )
 }
 
+function PlayerRow({ e, t, finished, tableChoices, nextTable, run, patch, eliminate }: {
+  e: Entry
+  t: Tournament
+  finished: boolean
+  tableChoices: number[]
+  nextTable: number
+  run: Run
+  patch: (playerId: string, fn: (e: Entry) => Entry, rebalance?: boolean) => Promise<void>
+  eliminate: (e: Entry) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [table, setTable] = useState<number>(e.table ?? tableChoices[0] ?? 1)
+  const [seat, setSeat] = useState<string>('')
+  const seats = freeSeats(t, table, e.playerId)
+  const occupied = (n: number) => t.entries.find((x) => x.eliminatedAt == null && x.table === table && x.seat === n && x.playerId !== e.playerId)
+  const allSeats = Array.from({ length: Math.max(t.finalTableSize, t.tableSize) }, (_, i) => i + 1)
+  const move = (to: number, at?: number) => {
+    void run((x) => movePlayer(x, e.playerId, to, at))
+    setOpen(false)
+  }
+
+  return (
+    <li className={open ? 'open' : ''}>
+      <div>
+        <b>{e.seat != null && <span className="seat">{e.seat}</span>}{e.name}</b>
+        <div className="muted small">
+          {e.late && <span className="tag late">ritardatario</span>}{' '}
+          {e.rebuys > 0 && `rebuy ×${e.rebuys} `}{e.addons > 0 && `add-on ×${e.addons} `}€ {spentBy(t, e)}
+        </div>
+      </div>
+      {!finished && (
+        <div className="actions">
+          {e.table == null ? (
+            // Assegnazione rapida: un tocco sul numero del tavolo
+            <>
+              {tableChoices.map((n) => <button key={n} className="tbl" title={`Al tavolo ${n}`} onClick={() => move(n)}>T{n}</button>)}
+              <button className="tbl" title="Nuovo tavolo" onClick={() => move(nextTable)}>+</button>
+            </>
+          ) : (
+            <button onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Sposta'}</button>
+          )}
+          {t.rebuyCost > 0 && <button onClick={() => void patch(e.playerId, (x) => ({ ...x, rebuys: x.rebuys + 1 }))}>Rebuy</button>}
+          {t.addonCost > 0 && <button onClick={() => void patch(e.playerId, (x) => ({ ...x, addons: x.addons + 1 }))}>Add-on</button>}
+          <button className="danger" onClick={() => eliminate(e)}>Fuori</button>
+        </div>
+      )}
+      {open && (
+        <div className="mover">
+          <label className="inline">Tavolo
+            <select value={table} onChange={(ev) => { setTable(Number(ev.target.value)); setSeat('') }}>
+              {tableChoices.map((n) => <option key={n} value={n}>Tavolo {n}</option>)}
+              <option value={nextTable}>Nuovo tavolo ({nextTable})</option>
+            </select>
+          </label>
+          <label className="inline">Posto
+            <select value={seat} onChange={(ev) => setSeat(ev.target.value)}>
+              <option value="">Primo libero ({seats[0]})</option>
+              {allSeats.map((n) => {
+                const o = occupied(n)
+                return <option key={n} value={n}>{n}{o ? ` — scambia con ${o.name}` : ''}</option>
+              })}
+            </select>
+          </label>
+          <button className="primary" onClick={() => move(table, seat ? Number(seat) : undefined)}>Conferma</button>
+          <label className="inline check">
+            <input type="checkbox" checked={!!e.late} onChange={(ev) => { const late = ev.target.checked; void patch(e.playerId, (x) => ({ ...x, late })) }} />
+            Ritardatario
+          </label>
+          <button onClick={() => { void run((x) => ({ ...x, entries: x.entries.map((y) => (y.playerId === e.playerId ? { ...y, table: undefined, seat: undefined } : y)) })); setOpen(false) }}>
+            Togli dal tavolo
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
 function PrizesTab({ t, run }: { t: Tournament; run: Run }) {
   const pcts = payoutPercents(t)
   const amounts = payoutAmounts(t)
@@ -261,12 +376,23 @@ function PrizesTab({ t, run }: { t: Tournament; run: Run }) {
   return (
     <>
       <div className="pool">
-        <div className="muted">Montepremi</div>
+        <div className="muted">Montepremi generale</div>
         <div className="pool-amount">€ {prizePool(t)}</div>
-        <div className="muted small">
-          {t.entries.length} buy-in × €{t.buyIn} · {rebuys} rebuy × €{t.rebuyCost} · {addons} add-on × €{t.addonCost}
-        </div>
       </div>
+      <table className="breakdown">
+        <tbody>
+          <tr><td>{t.entries.length} quote × € {t.buyIn}</td><td>€ {t.entries.length * t.buyIn}</td></tr>
+          {rebuys > 0 && <tr><td>{rebuys} rebuy × € {t.rebuyCost}</td><td>€ {rebuys * t.rebuyCost}</td></tr>}
+          {addons > 0 && <tr><td>{addons} add-on × € {t.addonCost}</td><td>€ {addons * t.addonCost}</td></tr>}
+          {t.orgCost > 0 && <tr><td>− Costi organizzazione</td><td>− € {t.orgCost}</td></tr>}
+          {t.hostCost > 0 && <tr><td>− Costi per chi ospita</td><td>− € {t.hostCost}</td></tr>}
+          <tr className="total"><td>Montepremi generale</td><td>€ {prizePool(t)}</td></tr>
+          <tr><td>🦉 Gufo ({t.entries.length} × € {gufoFeeFor(t)}){gufoFeeFor(t) === 0 && t.gufoFee > 0 ? ` — non si raccoglie dopo la giornata ${t.gufoMaxRound}` : ''}</td><td>€ {gufoPot(t)}</td></tr>
+          <tr><td>🦉 Civetta ({t.entries.length} × € {civettaFeeFor(t)}){civettaFeeFor(t) === 0 && t.civettaFee > 0 ? ` — non si raccoglie dopo la giornata ${t.civettaMaxRound}` : ''}</td><td>€ {civettaPot(t)}</td></tr>
+          <tr className="total"><td>Totale da incassare</td><td>€ {totalCollected(t)}</td></tr>
+        </tbody>
+      </table>
+      {grossPool(t) < t.orgCost + t.hostCost && <p className="error">I costi superano l'incasso: il montepremi generale è a zero.</p>}
       <table className="prizes">
         <thead><tr><th>Posizione</th><th>%</th><th>Premio</th><th></th></tr></thead>
         <tbody>

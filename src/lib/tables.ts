@@ -1,15 +1,15 @@
 import type { Entry, Move, Tournament } from '../types'
 
-/** Giocatori al tavolo finale. */
-export const FINAL_TABLE_SIZE = 9
-/** Giocatori massimi ai tavoli intermedi. */
-export const TABLE_SIZE = 8
+/** Posti massimi su un tavolo fisico, per gli spostamenti manuali. */
+export const MAX_SEATS = 10
 
-/** Quanti tavoli servono per n giocatori: un solo tavolo finale fino a 9, altrimenti tavoli da massimo 8. */
-export function tablesNeeded(n: number): number {
-  if (n <= FINAL_TABLE_SIZE) return 1
-  return Math.ceil(n / TABLE_SIZE)
+/** Quanti tavoli servono per n giocatori: un solo tavolo finale fino a `finalSize`, altrimenti tavoli da massimo `tableSize`. */
+export function tablesNeeded(n: number, tableSize = 8, finalSize = 9): number {
+  if (n <= finalSize) return 1
+  return Math.ceil(n / tableSize)
 }
+
+const needed = (t: Tournament, n: number) => tablesNeeded(n, t.tableSize ?? 8, t.finalTableSize ?? 9)
 
 const isActive = (e: Entry) => e.eliminatedAt == null
 
@@ -25,7 +25,7 @@ function shuffle<T>(items: T[], rand: () => number): T[] {
 /** Sorteggio iniziale: tutti i giocatori in gioco vengono distribuiti a caso su tavoli bilanciati. */
 export function drawSeats(t: Tournament, rand = Math.random): Tournament {
   const active = shuffle(t.entries.filter(isActive).map((e) => e.playerId), rand)
-  const tables = tablesNeeded(active.length)
+  const tables = needed(t, active.length)
   const seatOf = new Map<string, { table: number; seat: number }>()
   active.forEach((id, i) => seatOf.set(id, { table: (i % tables) + 1, seat: Math.floor(i / tables) + 1 }))
   return {
@@ -40,8 +40,8 @@ export function drawSeats(t: Tournament, rand = Math.random): Tournament {
 
 /**
  * Bilancia i tavoli con il minor numero possibile di spostamenti:
- * - fino a 9 giocatori: tutti al tavolo finale (resta il tavolo più pieno, gli altri si uniscono);
- * - oltre 9: tavoli da massimo 8, con al massimo 1 giocatore di differenza tra un tavolo e l'altro;
+ * - fino a `finalTableSize` giocatori (9): tutti al tavolo finale (resta il tavolo più pieno, gli altri si uniscono);
+ * - oltre: tavoli da massimo `tableSize` (8), con al massimo 1 giocatore di differenza tra un tavolo e l'altro;
  * - se servono meno tavoli, si chiudono quelli con meno giocatori;
  * - dai tavoli in eccesso si sposta solo chi serve (scelto a caso), verso i tavoli in difetto;
  * - chi non ha ancora un posto (nuovi iscritti, rientri) viene seduto dove c'è spazio.
@@ -70,8 +70,8 @@ export function balanceTables(t: Tournament, rand = Math.random): Tournament {
   for (const e of seated) byTable.set(e.table!, [...(byTable.get(e.table!) ?? []), e])
 
   const n = active.length
-  const k = tablesNeeded(n)
-  const cap = k === 1 ? FINAL_TABLE_SIZE : TABLE_SIZE
+  const k = needed(t, n)
+  const cap = k === 1 ? t.finalTableSize ?? 9 : t.tableSize ?? 8
 
   // Tavoli da tenere: i più pieni (a parità, il numero più basso); gli altri si chiudono
   const ordered = [...byTable.keys()].sort((a, b) => byTable.get(b)!.length - byTable.get(a)!.length || a - b)
@@ -158,6 +158,79 @@ function mergeMoves(pending: Move[], next: Move[]): Move[] {
     if (from !== m.to) result.push({ ...m, from })
   }
   return result
+}
+
+const freeSeat = (used: Set<number>) => {
+  let seat = 1
+  while (used.has(seat)) seat++
+  return seat
+}
+
+function seatsAt(t: Tournament, table: number, except?: string): Set<number> {
+  return new Set(
+    t.entries
+      .filter((e) => isActive(e) && e.table === table && e.seat != null && e.playerId !== except)
+      .map((e) => e.seat!),
+  )
+}
+
+/** Posti liberi di un tavolo (per scegliere dove spostare un giocatore). */
+export function freeSeats(t: Tournament, table: number, except?: string): number[] {
+  const used = seatsAt(t, table, except)
+  return Array.from({ length: MAX_SEATS }, (_, i) => i + 1).filter((s) => !used.has(s))
+}
+
+/** Numeri dei tavoli in uso. */
+export function tableNumbers(t: Tournament): number[] {
+  return [...new Set(t.entries.filter(isActive).map((e) => e.table).filter((x): x is number => x != null))].sort((a, b) => a - b)
+}
+
+/**
+ * Sposta un giocatore a mano su un tavolo (e posto, se indicato; altrimenti il primo libero).
+ * Se il posto è occupato, i due giocatori si scambiano di posto.
+ * La prima assegnazione di un giocatore senza posto non finisce nella lista degli spostamenti.
+ */
+export function movePlayer(t: Tournament, playerId: string, table: number, seat?: number): Tournament {
+  const e = t.entries.find((x) => x.playerId === playerId)
+  if (!e) return t
+  const dest = seat ?? freeSeat(seatsAt(t, table, playerId))
+  if (e.table === table && e.seat === dest) return t
+  const other = t.entries.find((x) => isActive(x) && x.playerId !== playerId && x.table === table && x.seat === dest)
+  const now = Date.now()
+  const moves: Move[] = []
+  if (e.table != null && e.table !== table) moves.push({ playerId, name: e.name, from: e.table, to: table, seat: dest, at: now })
+  if (other && e.table != null && other.table !== e.table) {
+    moves.push({ playerId: other.playerId, name: other.name, from: other.table!, to: e.table, seat: e.seat!, at: now })
+  }
+  return {
+    ...t,
+    moves: mergeMoves(t.moves ?? [], moves),
+    entries: t.entries.map((x) => {
+      if (x.playerId === playerId) return { ...x, table, seat: dest }
+      if (other && x.playerId === other.playerId) return { ...x, table: e.table, seat: e.seat }
+      return x
+    }),
+  }
+}
+
+/**
+ * Fa sedere un giocatore senza posto (es. ritardatario) al tavolo con meno giocatori,
+ * o su un nuovo tavolo se sono tutti pieni. Se nessuno è ancora seduto non fa nulla.
+ */
+export function seatPlayer(t: Tournament, playerId: string): Tournament {
+  const tables = tableNumbers(t)
+  if (tables.length === 0) return t
+  const count = (n: number) => seatsAt(t, n, playerId).size
+  const cap = tables.length === 1 ? t.finalTableSize ?? 9 : t.tableSize ?? 8
+  const best = [...tables].sort((a, b) => count(a) - count(b) || a - b)[0]
+  const table = count(best) < cap ? best : Math.max(...tables) + 1
+  const seat = freeSeat(seatsAt(t, table, playerId))
+  const e = t.entries.find((x) => x.playerId === playerId)!
+  return {
+    ...t,
+    moves: mergeMoves(t.moves ?? [], [{ playerId, name: e.name, from: null, to: table, seat, at: Date.now() }]),
+    entries: t.entries.map((x) => (x.playerId === playerId ? { ...x, table, seat } : x)),
+  }
 }
 
 export function moveLabel(m: Move): string {

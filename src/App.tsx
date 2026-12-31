@@ -5,6 +5,7 @@ import { NewTournament } from './pages/NewTournament'
 import { TournamentPage } from './pages/TournamentPage'
 import { ClockScreen } from './pages/ClockScreen'
 import { Stats } from './pages/Stats'
+import { Settings } from './pages/Settings'
 
 function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,6 +15,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <nav>
           <NavLink to="/" end>Tornei</NavLink>
           <NavLink to="/classifica">Classifica</NavLink>
+          <NavLink to="/configurazione" title="Configurazione generale">⚙️</NavLink>
         </nav>
         <span className={`mode mode-${store.mode}`} title={store.mode === 'cloud' ? 'Dati condivisi tra tutti i dispositivi' : 'Dati salvati solo su questo dispositivo'}>
           {store.mode === 'cloud' ? '● online' : '● locale'}
@@ -36,6 +38,7 @@ export default function App() {
               <Route path="/nuovo" element={<NewTournament />} />
               <Route path="/t/:id" element={<TournamentPage />} />
               <Route path="/classifica" element={<Stats />} />
+              <Route path="/configurazione" element={<Settings />} />
             </Routes>
           </Layout>
         } />

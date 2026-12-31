@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { store } from './store'
-import type { Player, Tournament } from './types'
+import { normalizeSettings } from './lib/settings'
+import type { Player, Settings, Tournament } from './types'
 
 /** Carica dei dati e li ricarica a ogni modifica (anche da altri dispositivi). */
 function useLive<T>(load: () => Promise<T>, initial: T): { data: T; loading: boolean; error: string | null } {
@@ -35,6 +36,10 @@ export function useTournaments() {
 
 export function usePlayers() {
   return useLive(useCallback(() => store.listPlayers(), []), [] as Player[])
+}
+
+export function useSettings() {
+  return useLive(useCallback(async () => normalizeSettings(await store.getSettings()), []), normalizeSettings(null) as Settings)
 }
 
 export function useTournament(id: string) {
