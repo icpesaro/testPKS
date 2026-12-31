@@ -3,7 +3,8 @@ import { localStore } from './local'
 import type { Store } from './store'
 import { createSupabaseStore } from './supabase'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+// Accetta anche l'indirizzo copiato con /rest/v1/ in fondo
+const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 const raw: Store = url && key ? createSupabaseStore(url, key) : localStore

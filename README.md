@@ -59,7 +59,7 @@ gratis su Netlify, Vercel o Cloudflare Pages:
 
 - comando di build: `npm run build`
 - cartella da pubblicare: `dist`
-- variabili d'ambiente: `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`
+- indirizzo e chiave pubblica del database sono in `.env.production`
 
 ## Come si usa la sera del torneo
 
