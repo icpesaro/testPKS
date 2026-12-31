@@ -79,14 +79,3 @@ describe('torneo', () => {
   })
 })
 
-describe('sorteggio posti', () => {
-  it('distribuisce i giocatori in gioco su tavoli bilanciati', async () => {
-    const { drawSeats } = await import('./tournament')
-    const entries = Array.from({ length: 11 }, (_, i) => ({ playerId: `p${i}`, name: `P${i}`, rebuys: 0, addons: 0 }))
-    const t = drawSeats({ ...base, entries }, 9)
-    const perTable = [1, 2].map((n) => t.entries.filter((e) => e.table === n).length)
-    expect(perTable.sort()).toEqual([5, 6])
-    const seats = new Set(t.entries.map((e) => `${e.table}-${e.seat}`))
-    expect(seats.size).toBe(11)
-  })
-})

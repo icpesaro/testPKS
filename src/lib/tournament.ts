@@ -75,21 +75,3 @@ export function standings(t: Tournament): Standing[] {
   return rows
 }
 
-/** Sorteggio casuale dei posti tra i giocatori ancora in gioco, con tavoli bilanciati. */
-export function drawSeats(t: Tournament, maxPerTable: number, rand = Math.random): Tournament {
-  const active = activeEntries(t).map((e) => e.playerId)
-  for (let i = active.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[active[i], active[j]] = [active[j], active[i]]
-  }
-  const tables = Math.max(1, Math.ceil(active.length / Math.max(2, maxPerTable)))
-  const seatOf = new Map<string, { table: number; seat: number }>()
-  active.forEach((id, i) => seatOf.set(id, { table: (i % tables) + 1, seat: Math.floor(i / tables) + 1 }))
-  return {
-    ...t,
-    entries: t.entries.map((e) => {
-      const s = seatOf.get(e.playerId)
-      return s ? { ...e, ...s } : { ...e, table: undefined, seat: undefined }
-    }),
-  }
-}

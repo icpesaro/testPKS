@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { beep, useNow } from '../hooks'
 import { formatMs, msToNextBreak, snapshot } from '../lib/clock'
+import { moveLabel } from '../lib/tables'
 import { activeEntries, prizePool, standings, totalChips } from '../lib/tournament'
 import type { Level, Tournament } from '../types'
 
@@ -67,6 +68,12 @@ export function ClockView({ t, big = false, sound = false }: { t: Tournament; bi
         <div><span>Montepremi</span><b>€ {fmt(prizePool(t))}</b></div>
         <div><span>Prossima pausa</span><b>{toBreak == null ? '—' : formatMs(toBreak)}</b></div>
       </div>
+      {(t.moves?.length ?? 0) > 0 && (
+        <div className="clock-moves">
+          <b>Spostamenti:</b>
+          {t.moves!.map((m, i) => <div key={`${m.playerId}-${m.at}-${i}`}>{moveLabel(m)}</div>)}
+        </div>
+      )}
     </div>
   )
 }

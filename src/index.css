@@ -124,3 +124,16 @@ label.inline { flex-direction: row; align-items: center; gap: 0.5rem; }
 .clock-big .clock-stats b { font-size: clamp(1.2rem, 3vw, 2.5rem); }
 .clock-big .clock-stats span { font-size: clamp(0.75rem, 1.5vw, 1.1rem); }
 .clock-winner { font-size: clamp(2rem, 8vw, 5rem); font-weight: 700; color: var(--accent); margin: 0.3em 0; }
+
+.table-group h3 { margin: 1rem 0 0.2rem; font-size: 1rem; color: var(--accent); }
+.seat { display: inline-block; min-width: 1.6em; text-align: center; margin-right: 0.5em; border-radius: 99px; background: var(--line); font-size: 0.8rem; padding: 0.1em 0.4em; }
+.moves {
+  position: sticky; bottom: 0; margin-top: 1.5rem; padding: 0.4rem 1rem 0.8rem;
+  background: #3b3216; border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 -6px 20px #0008;
+}
+.moves h2 { margin: 0.4em 0; color: var(--accent); }
+.moves ul { margin: 0; padding-left: 1.2rem; }
+.moves li { padding: 0.2rem 0; font-size: 1.05rem; }
+.clock-moves { margin-top: 1rem; padding: 0.6rem 1rem; border: 2px solid var(--accent); border-radius: 12px; background: #3b3216cc; text-align: left; }
+.clock-moves b { color: var(--accent); }
+.clock-big .clock-moves { font-size: clamp(1rem, 2.2vw, 1.8rem); }

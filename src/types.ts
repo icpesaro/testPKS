@@ -37,6 +37,17 @@ export interface ClockState {
   elapsedBefore: number
 }
 
+/** Spostamento di un giocatore deciso dal bilanciamento dei tavoli. */
+export interface Move {
+  playerId: string
+  name: string
+  /** Tavolo di partenza; null se il giocatore non era ancora seduto. */
+  from: number | null
+  to: number
+  seat: number
+  at: number
+}
+
 export type TournamentStatus = 'setup' | 'running' | 'finished'
 
 export interface Tournament {
@@ -55,6 +66,8 @@ export interface Tournament {
   payoutPercents: number[] | null
   entries: Entry[]
   clock: ClockState
+  /** Spostamenti da comunicare ai giocatori (si azzerano quando vengono segnati come fatti). */
+  moves?: Move[]
   finishedAt?: number
   updatedAt: number
 }
